@@ -1,0 +1,41 @@
+$ actionlint .github/workflows/verify.yml 02-hardened-production/deploy-hardened.yml
+(no findings; clean output)
+[exit_code: 0]
+
+========================================================================
+
+$ zizmor .github/workflows/verify.yml 02-hardened-production/deploy-hardened.yml
+ INFO zizmor: 🌈 zizmor v1.33.1
+ WARN audit: zizmor: zizmor is running in offline mode by default; some audits and auto-fixes will not be available. see https://docs.zizmor.sh/usage/#operating-modes for details
+ INFO audit: zizmor: 🌈 completed .github\workflows\verify.yml
+ INFO audit: zizmor: 🌈 completed 02-hardened-production\deploy-hardened.yml
+No findings to report. Good job! (3 suppressed)
+[exit_code: 0]
+
+========================================================================
+
+$ terraform -chdir=02-hardened-production fmt -check -diff
+(no findings; clean output)
+[exit_code: 0]
+
+========================================================================
+
+$ python scripts/check_oidc_trust.py 02-hardened-production/trust-policy-hardened.json
+OIDC Trust Policy Audit: trust-policy-hardened.json
+Overall Result: PASS (Severity: PASS)
+------------------------------------------------------------------------
+[PASS] OIDC-001 (CRITICAL) - Audience Validation (aud)
+       Detail: All GitHub OIDC Allow statements enforce StringEquals token.actions.githubusercontent.com:aud == 'sts.amazonaws.com'.
+[PASS] OIDC-002 (CRITICAL) - Org-Wide / Unbounded Wildcard Subject Ban
+       Detail: No org-wide or unbounded wildcard subject patterns detected.
+[PASS] OIDC-003 (HIGH) - Immutable Numeric Identity Pinning
+       Detail: Immutable numeric identity pinning verified (immutable sub + numeric ID claims).
+[PASS] OIDC-004 (HIGH) - Exact Condition Operator Enforcement (StringEquals)
+       Detail: All identity claims (sub, repository_id, repository_owner_id) use StringEquals.
+[PASS] OIDC-005 (HIGH) - Environment / Ref Scope Restriction
+       Detail: Execution is restricted to explicit ref or GitHub Environment scope.
+[PASS] OIDC-006 (MEDIUM) - CloudTrail Session Traceability (sts:RoleSessionName)
+       Detail: sts:RoleSessionName is constrained to structured session prefixes for CloudTrail traceability.
+------------------------------------------------------------------------
+Summary: 6/6 passed, 0 failed
+[exit_code: 0]

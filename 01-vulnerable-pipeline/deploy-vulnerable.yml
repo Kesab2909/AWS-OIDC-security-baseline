@@ -1,0 +1,43 @@
+name: Deploy Payments API (Vulnerable Baseline)
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+# ANTI-PATTERN 1: Top-level write-all grants every job unrestricted read/write
+# access across contents, packages, actions, deployments, and security events.
+permissions: write-all
+
+jobs:
+  deploy:
+    name: Deploy to Production (Insecure)
+    runs-on: ubuntu-latest
+    steps:
+      # ANTI-PATTERN 2: Mutable version tag (@v4) can be repointed upstream in a supply-chain compromise.
+      # ANTI-PATTERN 3: Missing persist-credentials: false leaves GITHUB_TOKEN stored in .git/config on disk.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ANTI-PATTERN 5: Direct expression injection inside run: evaluates untrusted PR metadata in bash,
+      # allowing arbitrary command execution via a crafted pull request title.
+      - name: Log deployment context
+        run: |
+          echo "Deploying PR: ${{ github.event.pull_request.title }}"
+
+      # ANTI-PATTERN 2: Mutable tag (@v4) instead of an immutable 40-character commit SHA.
+      # ANTI-PATTERN 4: Static long-lived IAM user credentials passed via secrets instead of OIDC federation.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: us-east-1
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Deploy Payments API artifact
+        run: |
+          echo "Deploying payments-api image to synthetic account 123456789012 (us-east-1)"

@@ -1,0 +1,130 @@
+$ zizmor --persona=auditor 01-vulnerable-pipeline/deploy-vulnerable.yml
+ INFO zizmor: 🌈 zizmor v1.33.1
+ WARN audit: zizmor: zizmor is running in offline mode by default; some audits and auto-fixes will not be available. see https://docs.zizmor.sh/usage/#operating-modes for details
+ INFO audit: zizmor: 🌈 completed 01-vulnerable-pipeline\deploy-vulnerable.yml
+warning[artipacked]: credential persistence through GitHub Actions artifacts
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:22:9
+   |
+22 |         - name: Checkout repository
+   |  _________^
+23 | |         uses: actions/checkout@v4
+24 | |
+25 | |       # ANTI-PATTERN 5: Direct expression injection inside run: evaluates untrusted PR metadata in bash,
+26 | |       # allowing arbitrary command execution via a crafted pull request title.
+   | |______________________________________________________________________________^ does not set persist-credentials: false
+   |
+   = note: audit confidence → Low
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#artipacked
+
+error[excessive-permissions]: overly broad permissions
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:13:1
+   |
+13 | permissions: write-all
+   | ^^^^^^^^^^^^^^^^^^^^^^ uses write-all permissions
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#excessive-permissions
+
+error[template-injection]: code injection via template expansion
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:29:35
+   |
+28 |         run: |
+   |         --- this run block
+29 |           echo "Deploying PR: ${{ github.event.pull_request.title }}"
+   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ may expand into attacker-controllable code
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#template-injection
+
+error[unpinned-uses]: unpinned action reference
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:23:15
+   |
+23 |         uses: actions/checkout@v4
+   |               ^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+error[unpinned-uses]: unpinned action reference
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:34:15
+   |
+34 |         uses: aws-actions/configure-aws-credentials@v4
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:3:1
+   |
+ 3 | / on:
+ 4 | |   pull_request:
+ 5 | |     branches:
+ 6 | |       - main
+...  |
+11 | | # ANTI-PATTERN 1: Top-level write-all grants every job unrestricted read/write
+12 | | # access across contents, packages, actions, deployments, and security events.
+   | |______________________________________________________________________________^ workflow is missing concurrency setting
+...
+17 |       name: Deploy to Production (Insecure)
+   |       ------------------------------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+warning[secrets-outside-env]: secrets referenced without a dedicated environment
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:38:34
+   |
+16 |   deploy:
+   |   ------ this job
+...
+38 |           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ secret is accessed outside of a dedicated environment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#secrets-outside-env
+
+warning[secrets-outside-env]: secrets referenced without a dedicated environment
+  --> 01-vulnerable-pipeline\deploy-vulnerable.yml:39:38
+   |
+16 |   deploy:
+   |   ------ this job
+...
+39 |           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ secret is accessed outside of a dedicated environment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#secrets-outside-env
+
+8 findings (2 unsafe fixes): 0 informational, 1 low, 3 medium, 4 high
+[exit_code: 14]
+
+========================================================================
+
+$ python scripts/check_oidc_trust.py 01-vulnerable-pipeline/trust-policy-legacy-mutable.json
+OIDC Trust Policy Audit: trust-policy-legacy-mutable.json
+Overall Result: FAIL (Severity: CRITICAL)
+------------------------------------------------------------------------
+[FAIL] OIDC-001 (CRITICAL) - Audience Validation (aud)
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust' is missing token.actions.githubusercontent.com:aud condition
+       Remediation: Add StringEquals condition enforcing 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com'.
+[FAIL] OIDC-002 (CRITICAL) - Org-Wide / Unbounded Wildcard Subject Ban
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust' uses StringLike with unbounded sub pattern(s) ['repo:acme-corp/*']
+       Remediation: Replace org-wide or unbounded StringLike subject wildcards ('*', 'repo:*', 'repo:<org>/*', 'repo:<org>/<repo>:*') with explicit repository and branch/environment claims.
+[FAIL] OIDC-003 (HIGH) - Immutable Numeric Identity Pinning
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust' lacks immutable '@<id>' sub pinning and numeric StringEquals repository_id/repository_owner_id claims
+       Remediation: Pin sub claims to GitHub July 2026 immutable '@<id>' format ('repo:<org>@<org_id>/<repo>@<repo_id>:...') or enforce StringEquals with purely numeric 'repository_owner_id' and 'repository_id' claims.
+[FAIL] OIDC-004 (HIGH) - Exact Condition Operator Enforcement (StringEquals)
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust': token.actions.githubusercontent.com:sub uses StringLike
+       Remediation: Use 'StringEquals' instead of 'StringLike' for 'token.actions.githubusercontent.com:sub', 'repository_id', and 'repository_owner_id'.
+[FAIL] OIDC-005 (HIGH) - Environment / Ref Scope Restriction
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust' sub claim(s) ['repo:acme-corp/*'] do not restrict to explicit ref/environment and no StringEquals environment/ref condition is present
+       Remediation: Scope trust to an explicit ':ref:refs/heads/<branch>', ':ref:refs/tags/<tag>', ':environment:<env>' in sub, or enforce 'token.actions.githubusercontent.com:environment' / ':ref' via StringEquals.
+[FAIL] OIDC-006 (MEDIUM) - CloudTrail Session Traceability (sts:RoleSessionName)
+       Detail: Statement 'VulnerableOrgWideMutableOidcTrust' is missing sts:RoleSessionName condition
+       Remediation: Constrain 'sts:RoleSessionName' via StringLike or StringEquals to a structured prefix (e.g., 'gh-<repo>-*'), never bare '*'.
+------------------------------------------------------------------------
+Summary: 0/6 passed, 6 failed
+[exit_code: 1]

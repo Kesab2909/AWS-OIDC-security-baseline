@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GitHubActionsImmutableOIDCTrust",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",
+          "token.actions.githubusercontent.com:repository_owner_id": "1048576",
+          "token.actions.githubusercontent.com:repository_id": "9876543"
+        },
+        "StringLike": {
+          "sts:RoleSessionName": "gh-payments-api-*"
+        }
+      }
+    }
+  ]
+}

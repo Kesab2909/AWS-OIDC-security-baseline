@@ -1,0 +1,40 @@
+{
+  "eventVersion": "1.09",
+  "userIdentity": {
+    "type": "WebIdentityUser",
+    "principalId": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",
+    "userName": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",
+    "identityProvider": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+  },
+  "eventTime": "2026-07-20T14:30:12Z",
+  "eventSource": "sts.amazonaws.com",
+  "eventName": "AssumeRoleWithWebIdentity",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "198.51.100.42",
+  "userAgent": "aws-sdk-js/3.600.0 ua/2.1 os/linux lang/js md/nodejs#20.15.0 api/sts#3.600.0 GitHubActions",
+  "requestParameters": {
+    "roleArn": "arn:aws:iam::123456789012:role/gh-actions-payments-api-prod",
+    "roleSessionName": "gh-payments-api-9918273640-alice"
+  },
+  "responseElements": {
+    "credentials": {
+      "accessKeyId": "ASIAIOSFODNN7EXAMPLE",
+      "sessionToken": "<REDACTED_SESSION_TOKEN>",
+      "expiration": "Jul 20, 2026, 3:30:12 PM"
+    },
+    "subjectFromWebIdentityToken": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",
+    "assumedRoleUser": {
+      "assumedRoleId": "AROAEXAMPLE1234567890:gh-payments-api-9918273640-alice",
+      "arn": "arn:aws:sts::123456789012:assumed-role/gh-actions-payments-api-prod/gh-payments-api-9918273640-alice"
+    },
+    "provider": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com",
+    "audience": "sts.amazonaws.com"
+  },
+  "requestID": "7d9e4f12-3a8b-4c6d-9e01-2b3c4d5e6f70",
+  "eventID": "a1b2c3d4-e5f6-4789-abcd-0123456789ef",
+  "readOnly": true,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management"
+}

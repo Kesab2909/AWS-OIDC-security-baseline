@@ -1,0 +1,37 @@
+name: Deploy Payments API (Hardened Production)
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy to Production (OIDC Immutable)
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d48e039320a # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: gh-payments-api-${{ github.run_id }}-${{ github.actor }}
+
+      - name: Verify short-lived STS identity and deploy artifact
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_REF: ${{ github.ref }}
+        run: |
+          aws sts get-caller-identity
+          echo "Deploying commit ${DEPLOY_SHA} from ${DEPLOY_REF} using ephemeral OIDC credentials."

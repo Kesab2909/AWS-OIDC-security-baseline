@@ -1,0 +1,15 @@
+# Captured AWS STS OIDC Federation Rejection (Sanitized Sandbox Proof)
+# Account ID sanitized to 123456789012; OIDC bearer JWT redacted before commit.
+#
+# Decoded GitHub Actions OIDC JWT Claims (non-main feature branch):
+#   iss:                 "https://token.actions.githubusercontent.com"
+#   aud:                 "sts.amazonaws.com"
+#   sub:                 "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/feat/payments-v2"
+#   repository_owner_id: "1048576"
+#   repository_id:       "9876543"
+#   ref:                 "refs/heads/feat/payments-v2"
+#   workflow_ref:        "acme-corp/payments-api/.github/workflows/deploy-hardened.yml@refs/heads/feat/payments-v2"
+
+$ aws sts assume-role-with-web-identity --role-arn arn:aws:iam::123456789012:role/gh-actions-payments-api-prod --role-session-name gh-payments-api-9918273641-bob --web-identity-token <REDACTED_JWT>
+
+An error occurred (AccessDenied) when calling the AssumeRoleWithWebIdentity operation: Not authorized to perform sts:AssumeRoleWithWebIdentity

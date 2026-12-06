@@ -1,0 +1,31 @@
+# Terraform state, locks, and cache
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.tfvars
+*.tfvars.json
+
+# Python bytecode, caches, and virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS, editor, and temporary scan outputs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+scan-report.json
+*.tmp
