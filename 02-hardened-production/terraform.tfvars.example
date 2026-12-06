@@ -1,0 +1,20 @@
+# Hardened Production GitHub OIDC Configuration (Example)
+# Copy to terraform.tfvars and populate numeric IDs from:
+#   python3 scripts/inspect_repo_oidc.py --repo <owner>/<repo>
+
+github_org    = "acme-corp"
+github_org_id = "1048576"
+github_repo   = "payments-api"
+github_repo_id = "9876543"
+allowed_ref   = "refs/heads/main"
+
+# Cutover phase:
+# - Use "dual_stack" temporarily while migrating a pre-July 2026 repository
+#   to use_immutable_subject=true (accepts both @<id> and classic sub claims).
+# - Use "immutable_strict" once immutable @<id> sub claims are verified live.
+migration_phase       = "immutable_strict"
+dual_stack_expires_on = "2027-01-15"
+
+# Keep false unless AWS custom OIDC claim mapping is explicitly configured on
+# your account's IAM OIDC provider (standard AWS OIDC providers expose sub/aud only).
+enforce_belt_and_braces_id_claims = false

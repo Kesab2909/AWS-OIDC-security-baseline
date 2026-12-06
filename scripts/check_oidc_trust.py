@@ -510,6 +510,121 @@ def audit_trust_policy(policy_doc: dict, role_name: str = "<inline>") -> dict:
     }
 
 
+DEFAULT_OIDC_PROVIDER_ARN = (
+    "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+)
+OIDC_TOKEN_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def _infer_oidc_fix_params(policy_doc: dict) -> dict:
+    provider_arn = DEFAULT_OIDC_PROVIDER_ARN
+    org = "<ORG>"
+    org_id = "<ORG_ID>"
+    repo = "<REPO>"
+    repo_id = "<REPO_ID>"
+
+    candidates = _extract_github_statements(policy_doc)
+    if not candidates and isinstance(policy_doc, dict):
+        raw_stmts = policy_doc.get("Statement", [])
+        if isinstance(raw_stmts, dict):
+            candidates = [raw_stmts]
+        elif isinstance(raw_stmts, list):
+            candidates = [s for s in raw_stmts if isinstance(s, dict)]
+
+    for stmt in candidates:
+        principal = stmt.get("Principal")
+        if isinstance(principal, dict):
+            for entry in _as_str_list(principal.get("Federated")):
+                if GITHUB_OIDC_HOST in entry.lower():
+                    provider_arn = entry
+                    break
+
+        cond = stmt.get("Condition", {})
+        for _, vals in _get_condition_entries(cond, f"{GITHUB_OIDC_HOST}:repository_owner_id"):
+            for val in vals:
+                if NUMERIC_ID_RE.match(val):
+                    org_id = val
+                    break
+        for _, vals in _get_condition_entries(cond, f"{GITHUB_OIDC_HOST}:repository_id"):
+            for val in vals:
+                if NUMERIC_ID_RE.match(val):
+                    repo_id = val
+                    break
+
+        for _, vals in _get_condition_entries(cond, f"{GITHUB_OIDC_HOST}:sub"):
+            for val in vals:
+                if not val.startswith("repo:"):
+                    continue
+                remainder = val[len("repo:") :]
+                if "/" not in remainder:
+                    candidate_org = remainder.split(":", 1)[0].rstrip("*?")
+                    if OIDC_TOKEN_SEGMENT_RE.match(candidate_org):
+                        org = candidate_org
+                    continue
+                org_part, rest = remainder.split("/", 1)
+                repo_part = rest.split(":", 1)[0]
+
+                if "@" in org_part:
+                    o_name, o_id = org_part.split("@", 1)
+                    if OIDC_TOKEN_SEGMENT_RE.match(o_name):
+                        org = o_name
+                    if NUMERIC_ID_RE.match(o_id):
+                        org_id = o_id
+                elif OIDC_TOKEN_SEGMENT_RE.match(org_part):
+                    org = org_part
+
+                if "@" in repo_part:
+                    r_name, r_id = repo_part.split("@", 1)
+                    if OIDC_TOKEN_SEGMENT_RE.match(r_name):
+                        repo = r_name
+                    if NUMERIC_ID_RE.match(r_id):
+                        repo_id = r_id
+                elif OIDC_TOKEN_SEGMENT_RE.match(repo_part):
+                    repo = repo_part
+                break
+        break
+
+    return {
+        "provider_arn": provider_arn,
+        "org": org,
+        "org_id": org_id,
+        "repo": repo,
+        "repo_id": repo_id,
+    }
+
+
+def generate_remediated_policy(policy_doc: dict) -> dict:
+    """Generate a hardened July 2026 immutable OIDC trust policy from an existing policy."""
+    params = _infer_oidc_fix_params(policy_doc)
+    sub_value = (
+        f"repo:{params['org']}@{params['org_id']}/"
+        f"{params['repo']}@{params['repo_id']}:ref:refs/heads/main"
+    )
+    session_prefix = f"gh-{params['repo']}-*"
+    return {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "GitHubActionsImmutableOIDCTrust",
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": params["provider_arn"],
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        f"{GITHUB_OIDC_HOST}:aud": ALLOWED_AUDIENCE,
+                        f"{GITHUB_OIDC_HOST}:sub": sub_value,
+                    },
+                    "StringLike": {
+                        "sts:RoleSessionName": session_prefix,
+                    },
+                },
+            }
+        ],
+    }
+
+
 def _format_human_report(result: dict) -> str:
     lines = [
         f"OIDC Trust Policy Audit: {result['role_name']}",
@@ -544,6 +659,12 @@ def main(argv: list[str] = None) -> int:
         dest="json_output",
         help="Emit structured JSON report.",
     )
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        dest="fix_output",
+        help="Print a remediated immutable OIDC trust policy JSON template.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -562,6 +683,11 @@ def main(argv: list[str] = None) -> int:
             file=sys.stderr,
         )
         return 2
+
+    if args.fix_output:
+        remediated = generate_remediated_policy(policy_doc)
+        print(json.dumps(remediated, indent=2))
+        return 0
 
     result = audit_trust_policy(policy_doc, role_name=args.policy_file.name)
     if args.json_output:

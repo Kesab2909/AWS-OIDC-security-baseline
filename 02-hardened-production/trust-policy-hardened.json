@@ -11,9 +11,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",
-          "token.actions.githubusercontent.com:repository_owner_id": "1048576",
-          "token.actions.githubusercontent.com:repository_id": "9876543"
+          "token.actions.githubusercontent.com:sub": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main"
         },
         "StringLike": {
           "sts:RoleSessionName": "gh-payments-api-*"

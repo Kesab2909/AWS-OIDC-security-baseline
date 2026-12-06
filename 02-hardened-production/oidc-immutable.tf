@@ -66,8 +66,26 @@ variable "migration_phase" {
 
 variable "enforce_belt_and_braces_id_claims" {
   type        = bool
-  default     = true
-  description = "When true, enforces explicit StringEquals conditions on token.actions.githubusercontent.com:repository_owner_id and token.actions.githubusercontent.com:repository_id in addition to the sub claim—protecting even organizations using custom OIDC sub templates."
+  default     = false
+  description = "Disabled by default because standard AWS IAM OIDC providers expose sub and aud out-of-the-box, whereas repository_id and repository_owner_id require AWS custom OIDC claim mapping to be enabled first (otherwise StringEquals fails closed with AccessDenied). Enable only after confirming custom claim mapping in your AWS account."
+}
+
+variable "dual_stack_expires_on" {
+  type        = string
+  default     = "2027-01-15"
+  description = "ISO-8601 date (YYYY-MM-DD) after which migration_phase = 'dual_stack' is flagged as expired and must be cut over to 'immutable_strict'."
+
+  validation {
+    condition     = can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", var.dual_stack_expires_on))
+    error_message = "dual_stack_expires_on must be an ISO-8601 date in YYYY-MM-DD format."
+  }
+}
+
+check "dual_stack_cutover_window" {
+  assert {
+    condition     = var.migration_phase != "dual_stack" || tonumber(formatdate("YYYYMMDD", timestamp())) <= tonumber(replace(var.dual_stack_expires_on, "-", ""))
+    error_message = "migration_phase = 'dual_stack' has passed dual_stack_expires_on. Cut over to 'immutable_strict' to eliminate classic name-based sub trust."
+  }
 }
 
 locals {
@@ -76,6 +94,8 @@ locals {
   allowed_subs  = var.migration_phase == "dual_stack" ? [local.immutable_sub, local.classic_sub] : [local.immutable_sub]
 }
 
+# AWS verifies GitHub TLS certificates via trusted root CAs directly;
+# thumbprint_list is retained solely for AWS provider ~> 5.0 schema compatibility.
 resource "aws_iam_openid_connect_provider" "github" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
