@@ -1,4 +1,4 @@
-# Captured AWS STS OIDC Federation Rejection (Sanitized Sandbox Proof)
+# [SANITIZED REFERENCE ARTIFACT] Captured AWS STS AccessDenied structure — replace via sandbox/ + scripts/sanitize_capture.py
 # Account ID sanitized to 123456789012; OIDC bearer JWT redacted before commit.
 #
 # Decoded GitHub Actions OIDC JWT Claims (non-main feature branch):

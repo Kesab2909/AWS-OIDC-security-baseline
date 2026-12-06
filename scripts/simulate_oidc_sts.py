@@ -14,10 +14,12 @@ GITHUB_PROVIDER_ARN = (
 )
 OIDC_PREFIX = "token.actions.githubusercontent.com"
 
+GOLDEN_FIXTURE_PATH = SCRIPT_DIR / "fixtures" / "sts_golden.json"
+
 BANNER = (
     "====================================================================\n"
-    "[SIMULATED OFFLINE POLICY EVALUATION — Zero AWS API calls executed]\n"
-    "For real sandbox STS & CloudTrail captures, see: 03-real-sandbox-proof/\n"
+    "[SIMULATED OFFLINE IAM POLICY EVALUATION — Validated against golden fixtures in scripts/fixtures/sts_golden.json]\n"
+    "Zero AWS API calls executed. For real sandbox STS & CloudTrail captures, see: 03-real-sandbox-proof/\n"
     "===================================================================="
 )
 
@@ -121,14 +123,14 @@ def _statement_matches(stmt: dict, request: dict) -> bool:
 def evaluate_trust_policy(policy_doc: dict, request: dict) -> str:
     """Evaluate an IAM trust policy document against an STS request context."""
     if not isinstance(policy_doc, dict):
-        return "DENY"
+        return "ImplicitDeny"
     raw_statements = policy_doc.get("Statement", [])
     if isinstance(raw_statements, dict):
         statements = [raw_statements]
     elif isinstance(raw_statements, list):
         statements = [stmt for stmt in raw_statements if isinstance(stmt, dict)]
     else:
-        return "DENY"
+        return "ImplicitDeny"
 
     allowed = False
     for stmt in statements:
@@ -137,10 +139,10 @@ def evaluate_trust_policy(policy_doc: dict, request: dict) -> str:
             continue
         if _statement_matches(stmt, request):
             if effect == "Deny":
-                return "DENY"
+                return "ExplicitDeny"
             allowed = True
 
-    return "ALLOW" if allowed else "DENY"
+    return "ALLOW" if allowed else "ImplicitDeny"
 
 
 def _build_scenarios() -> list[dict]:
@@ -262,19 +264,66 @@ def _build_scenarios() -> list[dict]:
     ]
 
 
+def _load_golden_fixtures() -> dict:
+    raw_text = GOLDEN_FIXTURE_PATH.read_text(encoding="utf-8")
+    payload = json.loads(raw_text)
+    if not isinstance(payload, dict) or not isinstance(payload.get("scenarios"), list):
+        raise ValueError("Golden fixture must be a JSON object containing a 'scenarios' list.")
+    by_id = {}
+    for entry in payload["scenarios"]:
+        if not isinstance(entry, dict):
+            raise ValueError("Each golden fixture scenario entry must be a JSON object.")
+        scn_id = entry.get("id")
+        exp_legacy = entry.get("expected_legacy")
+        exp_hardened = entry.get("expected_hardened")
+        if not isinstance(scn_id, str) or not isinstance(exp_legacy, str) or not isinstance(exp_hardened, str):
+            raise ValueError(f"Malformed golden fixture entry: {entry}")
+        by_id[scn_id] = entry
+    return by_id
+
+
 def run_simulation_suite() -> dict:
-    """Evaluate all 6 OIDC STS scenarios against legacy and hardened policies."""
-    legacy_policy = json.loads(
-        (REPO_ROOT / "01-vulnerable-pipeline" / "trust-policy-legacy-mutable.json")
-        .read_text(encoding="utf-8")
-    )
-    hardened_policy = json.loads(
-        (REPO_ROOT / "02-hardened-production" / "trust-policy-hardened.json")
-        .read_text(encoding="utf-8")
-    )
+    """Evaluate all 6 OIDC STS scenarios against legacy/hardened policies and golden fixtures."""
+    try:
+        golden_by_id = _load_golden_fixtures()
+        legacy_policy = json.loads(
+            (REPO_ROOT / "01-vulnerable-pipeline" / "trust-policy-legacy-mutable.json")
+            .read_text(encoding="utf-8")
+        )
+        hardened_policy = json.loads(
+            (REPO_ROOT / "02-hardened-production" / "trust-policy-hardened.json")
+            .read_text(encoding="utf-8")
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        return {
+            "passed": False,
+            "total": 0,
+            "passed_count": 0,
+            "scenarios": [],
+            "error": str(exc),
+        }
+
+    scenarios = _build_scenarios()
+    scenario_ids = {s["id"] for s in scenarios}
+    if set(golden_by_id.keys()) != scenario_ids:
+        return {
+            "passed": False,
+            "total": len(scenarios),
+            "passed_count": 0,
+            "scenarios": [],
+            "error": (
+                f"Golden fixture scenario IDs {sorted(golden_by_id.keys())} "
+                f"do not match simulator IDs {sorted(scenario_ids)}."
+            ),
+        }
 
     scenarios_out = []
-    for scenario in _build_scenarios():
+    for scenario in scenarios:
+        golden = golden_by_id[scenario["id"]]
+        legacy_expected = golden["expected_legacy"]
+        hardened_expected = golden["expected_hardened"]
+        security_note = str(golden.get("security_note") or scenario["note"])
+
         legacy_request = {
             "principal": GITHUB_PROVIDER_ARN,
             "action": "sts:AssumeRoleWithWebIdentity",
@@ -288,20 +337,20 @@ def run_simulation_suite() -> dict:
         legacy_actual = evaluate_trust_policy(legacy_policy, legacy_request)
         hardened_actual = evaluate_trust_policy(hardened_policy, hardened_request)
         assertion_passed = (
-            legacy_actual == scenario["legacy_expected"]
-            and hardened_actual == scenario["hardened_expected"]
+            legacy_actual == legacy_expected
+            and hardened_actual == hardened_expected
         )
         scenarios_out.append(
             {
                 "id": scenario["id"],
-                "name": scenario["name"],
+                "name": str(golden.get("name") or scenario["name"]),
                 "claims": scenario["claims"],
                 "legacy_actual": legacy_actual,
-                "legacy_expected": scenario["legacy_expected"],
+                "legacy_expected": legacy_expected,
                 "hardened_actual": hardened_actual,
-                "hardened_expected": scenario["hardened_expected"],
+                "hardened_expected": hardened_expected,
                 "passed": assertion_passed,
-                "note": scenario["note"],
+                "note": security_note,
             }
         )
 
@@ -316,11 +365,14 @@ def run_simulation_suite() -> dict:
 
 
 def _format_simulation_table(result: dict) -> str:
+    if result.get("error"):
+        return f"[ERROR] Golden fixture validation failed: {result['error']}"
+
     headers = ("Scenario", "Legacy Policy", "Hardened Policy", "Assertion")
     rows = []
     for item in result["scenarios"]:
         legacy_cell = item["legacy_actual"]
-        if item["legacy_actual"] == "ALLOW" and item["hardened_actual"] == "DENY":
+        if item["legacy_actual"] == "ALLOW" and item["hardened_actual"] != "ALLOW":
             legacy_cell = f"{item['legacy_actual']} (Breach)"
         assertion_cell = (
             f"PASS (exp {item['legacy_expected']}/{item['hardened_expected']})"

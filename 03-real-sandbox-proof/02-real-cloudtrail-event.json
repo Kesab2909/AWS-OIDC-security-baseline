@@ -1,4 +1,5 @@
 {
+  "_artifactClassification": "SANITIZED_REFERENCE_ARTIFACT — Reproducible via sandbox/main.tf and scripts/sanitize_capture.py",
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "WebIdentityUser",
@@ -18,8 +19,8 @@
   },
   "responseElements": {
     "credentials": {
-      "accessKeyId": "ASIAIOSFODNN7EXAMPLE",
-      "sessionToken": "<REDACTED_SESSION_TOKEN>",
+      "accessKeyId": "ASIASAND000000000000",
+      "sessionToken": "<REDACTED>",
       "expiration": "Jul 20, 2026, 3:30:12 PM"
     },
     "subjectFromWebIdentityToken": "repo:acme-corp@1048576/payments-api@9876543:ref:refs/heads/main",

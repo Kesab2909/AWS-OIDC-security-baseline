@@ -9,8 +9,44 @@ on:
 permissions: {}
 
 jobs:
-  verify:
-    name: Verify Security Baseline
+  verify-matrix:
+    name: Cross-OS Verification (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ceded6988dd # v3.1.2
+        with:
+          terraform_wrapper: false
+
+      - name: Install pinned CLI security scanners
+        run: |
+          python3 -m pip install --no-cache-dir zizmor==1.5.2 checkov==3.2.405
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Run fail-closed verification gates
+        env:
+          CI: "true"
+        run: make verify
+
+  fresh-clone-smoke:
+    name: Fresh-Clone Smoke Check
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,10 +56,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.11
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
-      - name: Run all verification gates
-        run: make verify
+      - name: Clone locally and verify LF line endings and standalone make verify
+        env:
+          CI: "false"
+        run: |
+          rm -rf /tmp/fresh-clone-test
+          git clone --depth 1 . /tmp/fresh-clone-test
+          python3 -c 'import pathlib, subprocess, sys; files = subprocess.check_output(["git", "-C", "/tmp/fresh-clone-test", "ls-files"]).decode().splitlines(); crlf = [f for f in files if b"\r\n" in (pathlib.Path("/tmp/fresh-clone-test") / f).read_bytes()]; print("CRLF files:", crlf) if crlf else print(f"Verified {len(files)} tracked files use LF line endings"); sys.exit(1 if crlf else 0)'
+          make -C /tmp/fresh-clone-test verify
