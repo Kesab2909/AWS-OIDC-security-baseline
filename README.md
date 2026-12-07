@@ -1,6 +1,6 @@
 # AWS-CICD-Security-Baseline
 
-[![CI Verification](https://github.com/Kesab2909/AWS-CICD-Security-Baseline/actions/workflows/verify.yml/badge.svg)](https://github.com/Kesab2909/AWS-CICD-Security-Baseline/actions/workflows/verify.yml)
+[![CI Verification](https://github.com/Kesab2909/AWS-OIDC-security-baseline/actions/workflows/verify.yml/badge.svg)](https://github.com/Kesab2909/AWS-OIDC-security-baseline/actions/workflows/verify.yml)
 
 **Want this run across your AWS accounts and GitHub org—with every broken OIDC role and workflow fixed in 48 hours?** [See the 48-Hour AWS OIDC & CI/CD Hardening Sprint →](#48-hour-aws-oidc--cicd-hardening-sprint)
 

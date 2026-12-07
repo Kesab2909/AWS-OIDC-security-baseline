@@ -29,13 +29,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ceded6988dd # v3.1.2
-        with:
-          terraform_wrapper: false
-
       - name: Install pinned CLI security scanners
         run: |
+          terraform version
           python3 -m pip install --no-cache-dir zizmor==1.5.2 checkov==3.2.405
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"

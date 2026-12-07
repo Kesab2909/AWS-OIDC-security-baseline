@@ -11,9 +11,9 @@
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Please report security findings privately through GitHub's Private Vulnerability Reporting / Security Advisories on `Kesab2909/AWS-CICD-Security-Baseline`:
+Please report security findings privately through GitHub's Private Vulnerability Reporting / Security Advisories on `Kesab2909/AWS-OIDC-security-baseline`:
 
-- Navigate to the repository's **Security → Advisories → Report a vulnerability** page on GitHub (`https://github.com/Kesab2909/AWS-CICD-Security-Baseline/security/advisories/new`).
+- Navigate to the repository's **Security → Advisories → Report a vulnerability** page on GitHub (`https://github.com/Kesab2909/AWS-OIDC-security-baseline/security/advisories/new`).
 - Include affected file paths, reproduction steps, and any relevant trust policy or workflow snippet (with all real AWS account IDs, tokens, or credentials redacted).
 
 We acknowledge reports promptly and coordinate remediation and disclosure before publishing any advisory.
