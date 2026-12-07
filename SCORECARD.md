@@ -1,6 +1,6 @@
 # AWS CI/CD OIDC Security & Compliance Scorecard
 
-> **Verification Engine:** `AWS-CICD-Security-Baseline v5.0 (Deterministic Gate)`  
+> **Verification Engine:** `AWS-CICD-Security-Baseline v1.0.0 (Deterministic Gate)`  
 > **Scope:** GitHub Actions OIDC Federation (`token.actions.githubusercontent.com`) -> AWS IAM (`sts:AssumeRoleWithWebIdentity`)
 
 ## Executive Verification Summary
@@ -21,7 +21,7 @@
 | 4 | Git Credential Hygiene | Default persisted token | `persist-credentials: false` | `SOC 2 CC6.1` | Ephemeral Credential Lifecycle / Workspace Token Isolation |
 | 5 | Untrusted Input Handling | Direct `${{ github.event.pull_request.title }}` in `run:` | `env:` indirection | `SOC 2 CC6.6, CC7.1` | CI/CD Code Injection Prevention / Secure Build Pipeline |
 | 6 | OIDC Audience & Wildcard Lock | Missing `aud` + `repo:acme-corp/*` | `StringEquals` on `aud = sts.amazonaws.com` & exact `sub` | `SOC 2 CC6.1` | Federated Trust Boundary & Confused-Deputy Prevention |
-| 7 | July 2026 Immutable Identity Pinning | Mutable repo names | `repo:org@<org_id>/repo@<repo_id>` + belt-and-braces `repository_id` / `repository_owner_id` | `SOC 2 CC6.1, CC6.6` | Immutable Workload Identity Pinning (Anti-Rename/Transfer Hijack) |
+| 7 | July 2026 Immutable Identity Pinning | Mutable repo names | `repo:org@<org_id>/repo@<repo_id>` (+ optional `repository_id` / `repository_owner_id` with AWS custom OIDC claim mapping) | `SOC 2 CC6.1, CC6.6` | Immutable Workload Identity Pinning (Anti-Rename/Transfer Hijack) |
 | 8 | CloudTrail Session Attribution & IAM Least Privilege | Unconstrained session + broad access | `sts:RoleSessionName = gh-payments-api-*` + explicit S3/ECS/PassRole ARNs | `SOC 2 CC6.1, CC7.2` | Audit Trail Attribution & Least-Privilege IAM Resource Scoping |
 
 ## Live OIDC Trust Rule Audit (`OIDC-001` through `OIDC-006`)
@@ -30,20 +30,20 @@
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `OIDC-001` | `CRITICAL` | Audience Validation (aud) | **FAIL** | **PASS** | All GitHub OIDC Allow statements enforce StringEquals token.actions.githubusercontent.com:aud == 'sts.amazonaws.com'. |
 | `OIDC-002` | `CRITICAL` | Org-Wide / Unbounded Wildcard Subject Ban | **FAIL** | **PASS** | No org-wide or unbounded wildcard subject patterns detected. |
-| `OIDC-003` | `HIGH` | Immutable Numeric Identity Pinning | **FAIL** | **PASS** | Immutable numeric identity pinning verified (immutable sub + numeric ID claims). |
+| `OIDC-003` | `HIGH` | Immutable Numeric Identity Pinning | **FAIL** | **PASS** | Immutable numeric identity pinning verified (immutable '@<id>' sub). |
 | `OIDC-004` | `HIGH` | Exact Condition Operator Enforcement (StringEquals) | **FAIL** | **PASS** | All identity claims (sub, repository_id, repository_owner_id) use StringEquals. |
 | `OIDC-005` | `HIGH` | Environment / Ref Scope Restriction | **FAIL** | **PASS** | Execution is restricted to explicit ref or GitHub Environment scope. |
 | `OIDC-006` | `MEDIUM` | CloudTrail Session Traceability (sts:RoleSessionName) | **FAIL** | **PASS** | sts:RoleSessionName is constrained to structured session prefixes for CloudTrail traceability. |
 
 ## Offline STS Simulation Results (`SCN-01` through `SCN-06`)
 
-> Simulated offline IAM condition evaluation (`0` AWS API calls executed). For real sandbox captures, see `03-real-sandbox-proof/`.
+> Simulated offline IAM condition evaluation (`0` AWS API calls executed, validated against `scripts/fixtures/sts_golden.json`). For real sandbox captures, see `03-real-sandbox-proof/` (Sanitized Reference Artifacts).
 
-| ID | Scenario | Legacy Policy | Hardened Policy | Expected (Legacy/Hardened) | Assertion |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `SCN-01` | Legitimate main Deploy (payments-api@9876543, refs/heads/main) | ALLOW | ALLOW | `ALLOW / ALLOW` | **PASS** |
-| `SCN-02` | Feature Branch PR (refs/heads/feat/payments-v2) | ALLOW (Breach) | DENY | `ALLOW / DENY` | **PASS** |
-| `SCN-03` | Unrelated Org Repo Lateral Movement (marketing-site@5551234) | ALLOW (Breach) | DENY | `ALLOW / DENY` | **PASS** |
-| `SCN-04` | Repo-Rename / Transfer Hijack (payments-api@9999999) | ALLOW (Breach) | DENY | `ALLOW / DENY` | **PASS** |
-| `SCN-05` | Wrong Audience Confused Deputy (aud=https://github.com/acme-corp) | ALLOW (Breach) | DENY | `ALLOW / DENY` | **PASS** |
-| `SCN-06` | Unattributed Session Name (RoleSessionName=attacker-shell) | ALLOW (Breach) | DENY | `ALLOW / DENY` | **PASS** |
+| ID | Scenario | Legacy Policy | Hardened Policy | Expected (Legacy/Hardened) | Assertion | Security Note |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `SCN-01` | Legitimate main Deploy (payments-api@9876543, refs/heads/main) | ALLOW | ALLOW | `ALLOW / ALLOW` | **PASS** | Exact July 2026 immutable @<id> subject, audience, and structured RoleSessionName pass hardened controls. |
+| `SCN-02` | Feature Branch PR (refs/heads/feat/payments-v2) | ALLOW (Breach) | ImplicitDeny | `ALLOW / ImplicitDeny` | **PASS** | Legacy org-wide wildcard permits unapproved feature branches; hardened StringEquals ref lock blocks execution. |
+| `SCN-03` | Unrelated Org Repo Lateral Movement (marketing-site@5551234) | ALLOW (Breach) | ImplicitDeny | `ALLOW / ImplicitDeny` | **PASS** | Legacy org-wide wildcard allows lateral movement from unrelated repos; hardened policy enforces exact repo ID. |
+| `SCN-04` | Repo-Rename / Transfer Hijack (payments-api@9999999) | ALLOW (Breach) | ImplicitDeny | `ALLOW / ImplicitDeny` | **PASS** | Mismatched numeric repository_id (9999999 vs. 9876543) blocks repository rename/transfer name-squatting hijacks. |
+| `SCN-05` | Wrong Audience Defense-in-Depth (aud=https://github.com/acme-corp) | ALLOW (Breach) | ImplicitDeny | `ALLOW / ImplicitDeny` | **PASS** | Defense-in-Depth (OIDC-001): while a single-audience AWS OIDC provider (client_id_list=['sts.amazonaws.com']) rejects mismatched audiences at the provider layer, explicit aud condition enforcement in the IAM trust policy protects roles attached to shared or multi-audience OIDC providers. |
+| `SCN-06` | Unattributed Session Name (sts:RoleSessionName=attacker-shell) | ALLOW (Breach) | ImplicitDeny | `ALLOW / ImplicitDeny` | **PASS** | Hardened sts:RoleSessionName prefix ('gh-payments-api-*') blocks unattributed sessions in CloudTrail. |
