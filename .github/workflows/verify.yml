@@ -31,6 +31,23 @@ jobs:
 
       - name: Install pinned CLI security scanners
         run: |
+          set -euo pipefail
+          TF_VERSION="1.10.5"
+          case "$(uname -s):$(uname -m)" in
+            Linux:x86_64) TF_TARGET="linux_amd64" ;;
+            Linux:aarch64|Linux:arm64) TF_TARGET="linux_arm64" ;;
+            Darwin:arm64) TF_TARGET="darwin_arm64" ;;
+            Darwin:x86_64) TF_TARGET="darwin_amd64" ;;
+            *) echo "Unsupported OS/arch: $(uname -s)/$(uname -m)" >&2; exit 1 ;;
+          esac
+          TF_TMP="$(mktemp -d)"
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_${TF_TARGET}.zip" -o "${TF_TMP}/terraform.zip"
+          unzip -q "${TF_TMP}/terraform.zip" -d "${TF_TMP}"
+          mkdir -p "${HOME}/.local/bin"
+          install -m 0755 "${TF_TMP}/terraform" "${HOME}/.local/bin/terraform"
+          rm -rf "${TF_TMP}"
+          echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
+          export PATH="${HOME}/.local/bin:${PATH}"
           terraform version
           python3 -m pip install --no-cache-dir zizmor==1.5.2 checkov==3.2.405
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
