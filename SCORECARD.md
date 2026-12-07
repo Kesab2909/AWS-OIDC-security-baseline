@@ -1,6 +1,6 @@
 # AWS CI/CD OIDC Security & Compliance Scorecard
 
-> **Verification Engine:** `AWS-CICD-Security-Baseline v1.0.0 (Deterministic Gate)`  
+> **Verification Engine:** `AWS-OIDC-Security-Baseline v1.0.0 (Deterministic Gate)`  
 > **Scope:** GitHub Actions OIDC Federation (`token.actions.githubusercontent.com`) -> AWS IAM (`sts:AssumeRoleWithWebIdentity`)
 
 ## Executive Verification Summary
@@ -30,7 +30,7 @@
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `OIDC-001` | `CRITICAL` | Audience Validation (aud) | **FAIL** | **PASS** | All GitHub OIDC Allow statements enforce StringEquals token.actions.githubusercontent.com:aud == 'sts.amazonaws.com'. |
 | `OIDC-002` | `CRITICAL` | Org-Wide / Unbounded Wildcard Subject Ban | **FAIL** | **PASS** | No org-wide or unbounded wildcard subject patterns detected. |
-| `OIDC-003` | `HIGH` | Immutable Numeric Identity Pinning | **FAIL** | **PASS** | Immutable numeric identity pinning verified (immutable '@<id>' sub). |
+| `OIDC-003` | `HIGH` | Immutable Numeric Identity Pinning | **FAIL** | **PASS** | Immutable numeric identity pinning verified (immutable sub + numeric ID claims). |
 | `OIDC-004` | `HIGH` | Exact Condition Operator Enforcement (StringEquals) | **FAIL** | **PASS** | All identity claims (sub, repository_id, repository_owner_id) use StringEquals. |
 | `OIDC-005` | `HIGH` | Environment / Ref Scope Restriction | **FAIL** | **PASS** | Execution is restricted to explicit ref or GitHub Environment scope. |
 | `OIDC-006` | `MEDIUM` | CloudTrail Session Traceability (sts:RoleSessionName) | **FAIL** | **PASS** | sts:RoleSessionName is constrained to structured session prefixes for CloudTrail traceability. |

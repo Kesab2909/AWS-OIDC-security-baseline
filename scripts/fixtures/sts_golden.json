@@ -1,48 +1,54 @@
 {
   "schema_version": "1.0.0",
-  "description": "Canonical golden IAM trust-policy evaluation expectations for AWS-CICD-Security-Baseline.",
+  "description": "Canonical golden IAM trust-policy evaluation expectations for AWS-OIDC-Security-Baseline.",
   "scenarios": [
     {
       "id": "SCN-01",
       "name": "Legitimate main Deploy (payments-api@9876543, refs/heads/main)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ALLOW",
-      "security_note": "Exact July 2026 immutable @<id> subject, audience, and structured RoleSessionName pass hardened controls."
+      "security_note": "Exact July 2026 immutable @<id> subject, audience, and structured RoleSessionName pass hardened controls.",
+      "provenance": "real_aws_sandbox"
     },
     {
       "id": "SCN-02",
       "name": "Feature Branch PR (refs/heads/feat/payments-v2)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ImplicitDeny",
-      "security_note": "Legacy org-wide wildcard permits unapproved feature branches; hardened StringEquals ref lock blocks execution."
+      "security_note": "Legacy org-wide wildcard permits unapproved feature branches; hardened StringEquals ref lock blocks execution.",
+      "provenance": "real_aws_sandbox"
     },
     {
       "id": "SCN-03",
       "name": "Unrelated Org Repo Lateral Movement (marketing-site@5551234)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ImplicitDeny",
-      "security_note": "Legacy org-wide wildcard allows lateral movement from unrelated repos; hardened policy enforces exact repo ID."
+      "security_note": "Legacy org-wide wildcard allows lateral movement from unrelated repos; hardened policy enforces exact repo ID.",
+      "provenance": "modeled_iam_semantics"
     },
     {
       "id": "SCN-04",
       "name": "Repo-Rename / Transfer Hijack (payments-api@9999999)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ImplicitDeny",
-      "security_note": "Mismatched numeric repository_id (9999999 vs. 9876543) blocks repository rename/transfer name-squatting hijacks."
+      "security_note": "Mismatched numeric repository_id (9999999 vs. 9876543) blocks repository rename/transfer name-squatting hijacks.",
+      "provenance": "modeled_iam_semantics"
     },
     {
       "id": "SCN-05",
       "name": "Wrong Audience Defense-in-Depth (aud=https://github.com/acme-corp)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ImplicitDeny",
-      "security_note": "Defense-in-Depth (OIDC-001): while a single-audience AWS OIDC provider (client_id_list=['sts.amazonaws.com']) rejects mismatched audiences at the provider layer, explicit aud condition enforcement in the IAM trust policy protects roles attached to shared or multi-audience OIDC providers."
+      "security_note": "Defense-in-Depth (OIDC-001): while a single-audience AWS OIDC provider (client_id_list=['sts.amazonaws.com']) rejects mismatched audiences at the provider layer, explicit aud condition enforcement in the IAM trust policy protects roles attached to shared or multi-audience OIDC providers.",
+      "provenance": "modeled_iam_semantics"
     },
     {
       "id": "SCN-06",
       "name": "Unattributed Session Name (sts:RoleSessionName=attacker-shell)",
       "expected_legacy": "ALLOW",
       "expected_hardened": "ImplicitDeny",
-      "security_note": "Hardened sts:RoleSessionName prefix ('gh-payments-api-*') blocks unattributed sessions in CloudTrail."
+      "security_note": "Hardened sts:RoleSessionName prefix ('gh-payments-api-*') blocks unattributed sessions in CloudTrail.",
+      "provenance": "modeled_iam_semantics"
     }
   ]
 }

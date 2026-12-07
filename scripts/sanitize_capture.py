@@ -11,9 +11,10 @@ ACCOUNT_ID_RE = re.compile(r"(?<![0-9])\d{12}(?![0-9])")
 ASIA_KEY_RE = re.compile(r"(?<![A-Z0-9])ASIA[A-Z0-9]{16}(?![A-Z0-9])")
 AKIA_KEY_RE = re.compile(r"(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])")
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 SENSITIVE_JSON_KEYS = frozenset(
-    {"sessiontoken", "secretaccesskey", "webidentitytoken"}
+    {"sessiontoken", "secretaccesskey", "webidentitytoken", "sourceipaddress"}
 )
 
 
@@ -22,6 +23,7 @@ def _redact_string(value: str, org: str = None, repo: str = None) -> str:
     redacted = ASIA_KEY_RE.sub("ASIASAND000000000000", redacted)
     redacted = AKIA_KEY_RE.sub("AKIASAND000000000000", redacted)
     redacted = JWT_RE.sub("<REDACTED_JWT>", redacted)
+    redacted = IPV4_RE.sub("198.51.100.1", redacted)
     if org:
         org_re = re.compile(r"(?<![A-Za-z0-9])" + re.escape(org) + r"(?![A-Za-z0-9])")
         redacted = org_re.sub("acme-corp", redacted)
@@ -47,6 +49,15 @@ def _sanitize_json_node(node: object, org: str = None, repo: str = None) -> obje
     if isinstance(node, list):
         return [_sanitize_json_node(item, org=org, repo=repo) for item in node]
     if isinstance(node, str):
+        stripped = node.strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            try:
+                nested = json.loads(stripped)
+            except json.JSONDecodeError:
+                nested = None
+            if isinstance(nested, dict):
+                sanitized_nested = _sanitize_json_node(nested, org=org, repo=repo)
+                return json.dumps(sanitized_nested, separators=(",", ":"))
         return _redact_string(node, org=org, repo=repo)
     return node
 

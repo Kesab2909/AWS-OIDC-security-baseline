@@ -69,4 +69,4 @@ If **Run A (`refs/heads/main`)** fails with `AccessDenied` while `test_custom_cl
      -var="test_custom_claim_keys=false"
    ```
 2. Re-run **Run A** to confirm `ALLOW` via the standard July 2026 immutable `sub` claim (`repo:<org>@<org_id>/<repo>@<repo_id>:ref:refs/heads/main`).
-3. Keep `enforce_belt_and_braces_id_claims = false` in [`02-hardened-production/oidc-immutable.tf`](../02-hardened-production/oidc-immutable.tf) unless AWS custom OIDC claim mapping is explicitly configured on your IAM OIDC provider.
+3. Keep `enforce_belt_and_braces_id_claims = true` (default) in [`02-hardened-production/oidc-immutable.tf`](../02-hardened-production/oidc-immutable.tf) so AWS STS enforces both the immutable `sub` claim and native `repository_id` / `repository_owner_id` claims.

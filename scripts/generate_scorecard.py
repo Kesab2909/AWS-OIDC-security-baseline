@@ -13,7 +13,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from check_oidc_trust import audit_trust_policy  # noqa: E402
 from simulate_oidc_sts import run_simulation_suite  # noqa: E402
 
-VERIFICATION_ENGINE_LABEL = "AWS-CICD-Security-Baseline v1.0.0 (Deterministic Gate)"
+VERIFICATION_ENGINE_LABEL = "AWS-OIDC-Security-Baseline v1.0.0 (Deterministic Gate)"
 
 CONTROL_MATRIX = [
     {

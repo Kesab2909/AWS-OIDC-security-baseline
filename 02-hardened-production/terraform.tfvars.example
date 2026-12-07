@@ -17,4 +17,4 @@ dual_stack_expires_on = "2027-01-15"
 
 # Keep false unless AWS custom OIDC claim mapping is explicitly configured on
 # your account's IAM OIDC provider (standard AWS OIDC providers expose sub/aud only).
-enforce_belt_and_braces_id_claims = false
+enforce_belt_and_braces_id_claims = true

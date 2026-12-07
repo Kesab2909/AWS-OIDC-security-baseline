@@ -66,8 +66,8 @@ variable "migration_phase" {
 
 variable "enforce_belt_and_braces_id_claims" {
   type        = bool
-  default     = false
-  description = "Disabled by default because standard AWS IAM OIDC providers expose sub and aud out-of-the-box, whereas repository_id and repository_owner_id require AWS custom OIDC claim mapping to be enabled first (otherwise StringEquals fails closed with AccessDenied). Enable only after confirming custom claim mapping in your AWS account."
+  default     = true
+  description = "Enabled by default: enforces belt-and-braces StringEquals checks on token.actions.githubusercontent.com:repository_owner_id and :repository_id alongside the July 2026 immutable @<id> sub claim (empirically verified natively in AWS STS)."
 }
 
 variable "dual_stack_expires_on" {
