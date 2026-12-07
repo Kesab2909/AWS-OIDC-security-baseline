@@ -49,9 +49,15 @@ jobs:
           echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
           export PATH="${HOME}/.local/bin:${PATH}"
           terraform version
+          AL_VERSION="1.7.12"
+          AL_TARGET="${TF_TARGET}"
+          AL_TMP="$(mktemp -d)"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${AL_VERSION}/actionlint_${AL_VERSION}_${AL_TARGET}.tar.gz" -o "${AL_TMP}/actionlint.tar.gz"
+          tar -xzf "${AL_TMP}/actionlint.tar.gz" -C "${AL_TMP}"
+          install -m 0755 "${AL_TMP}/actionlint" "${HOME}/.local/bin/actionlint"
+          rm -rf "${AL_TMP}"
+          actionlint -version
           python3 -m pip install --no-cache-dir zizmor==1.5.2 checkov==3.2.405
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Run fail-closed verification gates
         env:
